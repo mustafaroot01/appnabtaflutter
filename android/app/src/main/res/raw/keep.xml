@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- أيقونة الإشعار تُستدعى بالاسم من Dart، فنمنع حذفها عند تصغير الموارد في نسخة الإصدار -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_leaf" />

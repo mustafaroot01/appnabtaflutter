@@ -1,0 +1,6 @@
+# انسخ هذا الملف باسم key.properties في نفس المجلد (android/) واكتب كلمة المرور التي اخترتها عند إنشاء المفتاح.
+# key.properties لا يُرفع لأي مستودع (موجود في .gitignore).
+storePassword=اكتب_كلمة_المرور_هنا
+keyPassword=اكتب_كلمة_المرور_هنا
+keyAlias=upload
+storeFile=/Users/root1/upload-keystore-nabtah.jks
