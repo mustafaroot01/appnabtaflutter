@@ -27,14 +27,45 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
 
 ## توقيع نسخة المتجر (أندرويد)
 
-نسخة المتجر تُوقَّع بمفتاح الرفع الخاص بالتطبيق. **المفتاح وكلمة مروره غير موجودين في هذا المستودع** —
-يُسلَّمان من صاحب التطبيق بشكل آمن (ليس عبر GitHub).
+نسخة Google Play لازم تُوقَّع بـ **مفتاح رفع** (upload key). المفتاح وكلمة مروره **لا يُرفعان لهذا المستودع أبداً**.
 
-1. ضع ملف المفتاح (`.jks`) في جهازك.
-2. انسخ `android/key.properties.example` إلى `android/key.properties` واملأ كلمة المرور ومسار الملف.
-3. شغّل `flutter build appbundle --release`.
+### 1) إنشاء المفتاح (مرة واحدة فقط)
 
-بدون `key.properties` يُبنى التطبيق بمفتاح التطوير — يصلح للتجربة على الأجهزة فقط، ولا يقبله المتجر.
+```bash
+keytool -genkeypair -v -keystore ~/upload-keystore-nabtah.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload -dname "CN=Shajara wa Athar, O=Shajara wa Athar, C=IQ"
+```
+
+يسأل كلمة المرور مرتين (الحروف ما تظهر أثناء الكتابة — طبيعي)، ثم يحفظ الملف `~/upload-keystore-nabtah.jks`.
+
+> **مهم:** أرسل ملف `upload-keystore-nabtah.jks` وكلمة مروره لصاحب التطبيق بطريقة آمنة (ليس عبر GitHub)،
+> واحتفظ بنسخة احتياطية. أي تحديث لاحق للتطبيق لازم يُوقَّع بنفس المفتاح.
+
+### 2) ربط المفتاح بالمشروع
+
+انسخ `android/key.properties.example` إلى `android/key.properties` (هذا الملف مستثنى من git) واكتب فيه:
+
+```
+storePassword=كلمة_المرور
+keyPassword=كلمة_المرور
+keyAlias=upload
+storeFile=/المسار/الكامل/upload-keystore-nabtah.jks
+```
+
+### 3) البناء
+
+```bash
+flutter build appbundle --release
+```
+
+الملف الناتج: `build/app/outputs/bundle/release/app-release.aab` — هذا اللي يُرفع للمتجر.
+
+للتأكد أنه موقّع بالمفتاح الصحيح (وليس مفتاح التطوير):
+
+```bash
+jarsigner -verify -verbose -certs build/app/outputs/bundle/release/app-release.aab | grep "Signed by"
+```
+
+يجب أن يظهر `CN=Shajara wa Athar`. بدون `key.properties` يُبنى التطبيق بمفتاح التطوير — يصلح للتجربة فقط ولا يقبله المتجر.
 
 > عند كل تحديث للمتجر زِد رقم البناء في `pubspec.yaml` (مثلاً `1.0.1+2`).
 

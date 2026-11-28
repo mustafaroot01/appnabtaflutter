@@ -3,4 +3,4 @@
 storePassword=اكتب_كلمة_المرور_هنا
 keyPassword=اكتب_كلمة_المرور_هنا
 keyAlias=upload
-storeFile=/Users/root1/upload-keystore-nabtah.jks
+storeFile=/المسار/الكامل/upload-keystore-nabtah.jks
