@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config/router.dart';
@@ -15,6 +16,8 @@ final ThemeData _darkTheme = appDarkTheme();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // التطبيق بالوضع العمودي فقط (بدون دوران الشاشة)
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   // آخر بيانات محفوظة على الجهاز — تظهر الرئيسية فوراً ثم تتحدث من الخادم
   await DiskCache.load();
   runApp(const ProviderScope(child: NabtahApp()));
