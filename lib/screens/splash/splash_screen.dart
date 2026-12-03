@@ -41,9 +41,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // انتظار قصير للحركة فقط (كان ثابتاً 1.35 ثانية ويؤخّر فتح التطبيق).
     final results = await Future.wait([
       SharedPreferences.getInstance(),
-      Future.delayed(const Duration(milliseconds: 650)),
-      // فحص قفل التحديث (بحد أقصى 3 ثوانٍ حتى لا يتأخر الفتح بدون إنترنت)
-      UpdateGate.firstCheck.timeout(const Duration(seconds: 3), onTimeout: () {}),
+      Future.delayed(const Duration(milliseconds: 350)),
+      // فحص قفل التحديث (بحد أقصى 0.8 ثانية؛ إن تأخر يُقفل التطبيق لاحقاً عند وصول الرد)
+      UpdateGate.firstCheck.timeout(const Duration(milliseconds: 800), onTimeout: () {}),
     ]);
     if (!mounted) return;
     final prefs = results[0] as SharedPreferences;

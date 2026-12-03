@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../config/api.dart';
+import 'disk_cache.dart';
 
 /// منشور في المدونة.
 class Post {
@@ -112,7 +113,8 @@ class AppConfigService {
   List<Post>? _posts;
 
   AppConfig? get cached => _config;
-  List<Post>? get cachedPosts => _posts;
+  List<Post>? get cachedPosts =>
+      _posts ??= DiskCache.posts?.map(Post.fromJson).toList();
 
   Future<AppConfig?> config({bool forceRefresh = false, Duration? timeout}) async {
     if (!forceRefresh && _config != null) return _config;
@@ -133,7 +135,10 @@ class AppConfigService {
     final list = ((res.data['data'] as List?) ?? [])
         .map((e) => Post.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
-    if (page == 1) _posts = list;
+    if (page == 1) {
+      _posts = list;
+      DiskCache.savePosts((res.data['data'] as List?) ?? []);
+    }
     return (posts: list, hasMore: res.data['has_more'] == true);
   }
 

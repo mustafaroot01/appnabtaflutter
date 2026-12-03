@@ -48,6 +48,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   HeroEntry? _standing;
   Post? _latestPost;
   bool _loading = true;
+
+  /// وصلت الحملات من الخادم (أو كانت محفوظة) — قبلها نعرض هيكلاً مؤقتاً مكانها.
+  bool _campaignsLoaded = false;
   bool _locating = false;
   final Set<int> _watering = {};
 
@@ -63,8 +66,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _campaigns = cache.activeCampaigns ?? [];
     _standing = cache.myStanding;
     _latestPost = AppConfigService.instance.cachedPosts?.firstOrNull;
+    _campaignsLoaded = _campaigns.isNotEmpty;
     cache.addListener(_onCacheUpdated);
-    _loadAll();
+    // البيانات المحفوظة تظهر فوراً، ثم نحدّثها من الخادم مرة عند كل فتح للتطبيق
+    _loadAll(forceRefresh: true);
   }
 
   void _onCacheUpdated() {
@@ -129,7 +134,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _loadCampaigns({bool forceRefresh = false}) async {
     final list = await _campaignService.active(forceRefresh: forceRefresh);
-    if (mounted) setState(() => _campaigns = list);
+    if (mounted) {
+      setState(() {
+        _campaigns = list;
+        _campaignsLoaded = true;
+      });
+    }
   }
 
   Future<void> _loadStanding({bool forceRefresh = false}) async {
@@ -235,6 +245,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       SectionHeader(ref.t('home.quickActions')),
       const SizedBox(height: 10),
       _quickActionsGrid(),
+      if (campaign == null && !_campaignsLoaded) ...[
+        const SizedBox(height: 26),
+        // هيكل مؤقت بمكان الحملة حتى لا "تقفز" الصفحة عند وصولها
+        const ShimmerBox(height: 300, radius: kRadius),
+      ],
       if (campaign != null) ...[
         const SizedBox(height: 26),
         _section(ref.t('home.currentCampaign'), ref.t('home.allCampaigns'), () => context.go('/campaigns')),
@@ -275,7 +290,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           onRefresh: () => _loadAll(forceRefresh: true),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
+              // الآيباد: عمود أعرض قليلاً (الهاتف يبقى كما هو)
+              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width >= 900 ? 760 : 600),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
@@ -835,18 +851,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       (Icons.emoji_events_outlined, ref.t('heroes.title'), ref.t('heroes.subtitle'), () => context.go('/heroes')),
     ];
 
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      padding: EdgeInsets.zero,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 8,
-      childAspectRatio: 1.75,
-      children: [
-        for (final item in items)
-          _actionTile(icon: item.$1, title: item.$2, subtitle: item.$3, onTap: item.$4),
-      ],
+    // ارتفاع ثابت للمربعات (كانت تطول جداً على الآيباد)، و4 بصف واحد على الشاشات العريضة
+    return LayoutBuilder(
+      builder: (_, box) => GridView(
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: box.maxWidth >= 700 ? 4 : 2,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          mainAxisExtent: 104,
+        ),
+        children: [
+          for (final item in items)
+            _actionTile(icon: item.$1, title: item.$2, subtitle: item.$3, onTap: item.$4),
+        ],
+      ),
     );
   }
 

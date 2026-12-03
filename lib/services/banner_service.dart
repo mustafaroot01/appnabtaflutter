@@ -1,5 +1,6 @@
 import '../config/api.dart';
 import 'app_cache.dart';
+import 'disk_cache.dart';
 
 class BannerService {
   final _dio = createDio();
@@ -17,6 +18,7 @@ class BannerService {
           .where((u) => u.isNotEmpty)
           .toList();
       AppCache.instance.banners = urls;
+      DiskCache.saveBanners(urls);
       return urls;
     } catch (_) {
       return AppCache.instance.banners ?? [];

@@ -1,6 +1,7 @@
 import '../config/api.dart';
 import '../models/hero_entry.dart';
 import 'app_cache.dart';
+import 'disk_cache.dart';
 
 class LeaderboardService {
   final _dio = createDio();
@@ -26,6 +27,7 @@ class LeaderboardService {
       final items = list.map((e) => HeroEntry.fromJson(e)).toList();
       if (isDefault) {
         AppCache.instance.heroes = items;
+        DiskCache.saveLeaderboard({'data': list, 'me': res.data['me']});
         final me = res.data['me'];
         // الخوادم الأقدم لا ترسل "me": نأخذ ترتيبي من القائمة إن كنت ضمنها
         AppCache.instance.myStanding = me is Map

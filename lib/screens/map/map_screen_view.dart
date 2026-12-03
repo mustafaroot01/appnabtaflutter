@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
+import '../../utils/cached_tile_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +16,7 @@ import '../../config/theme.dart';
 import '../../l10n/translations.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/app_cache.dart';
+import '../../services/disk_cache.dart';
 import '../../services/campaign_service.dart';
 import '../../services/lookup_service.dart';
 import '../../services/plant_service.dart';
@@ -34,7 +37,7 @@ class MapScreen extends ConsumerStatefulWidget {
 }
 
 class _MapScreenState extends ConsumerState<MapScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final MapController _mapController = MapController();
   final Dio _dio = createDio();
   final PlantService _plantService = PlantService();
@@ -96,6 +99,11 @@ class _MapScreenState extends ConsumerState<MapScreen>
   Future<({double lat, double lng})?>? _locating;
   List<Map<String, dynamic>> _plants = [];
 
+  /// تحديث دوري لنقاط الخريطة حتى تظهر النباتات المعتمدة حديثاً دون إعادة
+  /// فتح التطبيق (الشاشة تبقى حيّة في التنقل السفلي فلا يُعاد initState).
+  Timer? _refreshTimer;
+  static const Duration _refreshEvery = Duration(seconds: 45);
+
   /// تجميع النباتات المتقاربة (ضمن 5 أمتار) — يُعاد حسابه فقط عند تغيّر القائمة.
   List<Map<String, dynamic>>? _groupedFrom;
   List<PlantGroup> _groupsCache = const [];
@@ -144,9 +152,23 @@ class _MapScreenState extends ConsumerState<MapScreen>
       _myLocation = LatLng(cache.lastLocation!.lat, cache.lastLocation!.lng);
     }
     cache.addListener(_onCacheUpdated);
+    WidgetsBinding.instance.addObserver(this);
     _loadFilterOptions();
     _loadPlants();
     _initUserLocation();
+    // تحديث دوري خفيف لجلب النباتات المعتمدة حديثاً (يُتخطّى أثناء وضع الزراعة).
+    _refreshTimer = Timer.periodic(_refreshEvery, (_) {
+      if (mounted && !_pickMode) _loadPlants();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // عند العودة إلى تبويب المتصفح/التطبيق نعيد الجلب فوراً حتى تظهر
+    // أي نباتات اعتُمدت في اللوحة بينما كان المستخدم بعيداً.
+    if (state == AppLifecycleState.resumed && mounted && !_pickMode) {
+      _loadPlants();
+    }
   }
 
   void _onCacheUpdated() {
@@ -167,6 +189,8 @@ class _MapScreenState extends ConsumerState<MapScreen>
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     AppCache.instance.removeListener(_onCacheUpdated);
     _searchCtrl.dispose();
     _pinAnim.dispose();
@@ -187,7 +211,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
 
   Future<void> _initUserLocation() async {
     try {
-      final perm = await Geolocator.checkPermission();
+      // آخر موقع محفوظ بالجهاز — للهاتف فقط (المتصفح لا يدعم getLastKnownPosition
+      // وكان يرمي خطأ يُوقف تحديد الموقع كله على الويب).
+      final perm = kIsWeb ? LocationPermission.denied : await Geolocator.checkPermission();
       if (perm == LocationPermission.whileInUse ||
           perm == LocationPermission.always) {
         final last = await Geolocator.getLastKnownPosition();
@@ -219,7 +245,10 @@ class _MapScreenState extends ConsumerState<MapScreen>
           if (loc != null) _myLocation = LatLng(loc.lat, loc.lng);
         });
       }
-      if (loc != null) AppCache.instance.lastLocation = loc;
+      if (loc != null) {
+        AppCache.instance.lastLocation = loc;
+        DiskCache.saveLastLocation(loc);
+      }
       return loc;
     }).whenComplete(() => _locating = null);
     _locating = f;
@@ -406,15 +435,17 @@ class _MapScreenState extends ConsumerState<MapScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(kRadius)),
       ),
-      builder: (ctx) => _PlantSheet(
-        data: p,
-        accent: color,
-        onReport: () {
-          Navigator.pop(ctx);
-          if (!_requireAuth('map.toReport')) return;
-          _openReportDialog((p['id'] as num).toInt());
-        },
-      ),
+      builder: (ctx) {
+        return _PlantSheet(
+          data: p,
+          accent: color,
+          onReport: () {
+            Navigator.pop(ctx);
+            if (!_requireAuth('map.toReport')) return;
+            _openReportDialog((p['id'] as num).toInt());
+          },
+        );
+      },
     );
   }
 
@@ -1206,8 +1237,12 @@ class _MapScreenState extends ConsumerState<MapScreen>
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
-              initialCenter: _myLocation ?? const LatLng(33.3, 44.3),
-              initialZoom: _myLocation != null ? 15.0 : 6.0,
+              // نبدأ من آخر موقع معروف (محفوظ على الجهاز)، وإلا من العراق كله
+              initialCenter: _myLocation ??
+                  (AppCache.instance.lastLocation != null
+                      ? LatLng(AppCache.instance.lastLocation!.lat, AppCache.instance.lastLocation!.lng)
+                      : const LatLng(33.3, 44.3)),
+              initialZoom: (_myLocation != null || AppCache.instance.lastLocation != null) ? 15.0 : 6.0,
               minZoom: 5,
               maxZoom: 19,
               onMapReady: () {
@@ -1232,8 +1267,22 @@ class _MapScreenState extends ConsumerState<MapScreen>
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.nabtah.app',
+                // على الجوال: CachedTileProvider يجرّب عدة خوادم مجانية بالترتيب
+                // (HOT ← OSM ألمانيا ← OSM الرئيسي) مع حفظ المربعات على الجهاز،
+                // فلا تتوقف الخريطة إذا تعطّل خادم. القيم أدناه للويب فقط.
+                // مهم: openstreetmap.fr يرفض UA الافتراضي "flutter_map" لذا نرسل اسم التطبيق.
+                urlTemplate: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+                subdomains: const ['a', 'b', 'c'],
+                fallbackUrl: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
+                tileProvider: kIsWeb
+                    ? null
+                    : CachedTileProvider(
+                        headers: {'User-Agent': 'ShajraWaAthar/1.0 (com.shajraawather.app)'},
+                      ),
+                // نحمّل مربعات إضافية حول الشاشة حتى يكون التحريك سلساً
+                panBuffer: 1,
+                keepBuffer: 4,
+                maxNativeZoom: 19,
               ),
               MarkerLayer(
                 markers: [
@@ -1506,6 +1555,8 @@ class _PlantSheet extends ConsumerStatefulWidget {
   final Map<String, dynamic> data;
   final Color accent;
   final VoidCallback onReport;
+
+  /// null = لا يظهر زر الحظر (نبتتي أو نبتة للإدارة).
   const _PlantSheet({
     required this.data,
     required this.accent,
@@ -1773,11 +1824,16 @@ class _PlantSheetState extends ConsumerState<_PlantSheet> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: widget.onReport,
-                  icon: const Icon(Icons.flag_outlined, size: 18),
-                  label: Text(ref.t('plant.report')),
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: widget.onReport,
+                    icon: const Icon(Icons.flag_outlined, size: 18),
+                    label: Text(ref.t('plant.reportShort'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                  ),
                 ),
               ],
             ),

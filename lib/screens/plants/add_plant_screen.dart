@@ -86,7 +86,7 @@ class _AddPlantScreenState extends ConsumerState<AddPlantScreen> {
     _loadData();
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadData({bool retry = true}) async {
     try {
       final results = await Future.wait([
         _service.categories(),
@@ -98,7 +98,13 @@ class _AddPlantScreenState extends ConsumerState<AddPlantScreen> {
           _governorates = results[1];
         });
       }
-    } catch (_) {}
+    } catch (_) {
+      // فشل مؤقت: نعيد المحاولة مرة بعد ثانيتين
+      if (retry && mounted) {
+        await Future.delayed(const Duration(seconds: 2));
+        if (mounted) await _loadData(retry: false);
+      }
+    }
   }
 
   Future<void> _loadDistricts(int govId) async {
@@ -339,6 +345,7 @@ class _AddPlantScreenState extends ConsumerState<AddPlantScreen> {
                           .toList(),
                       onChanged: (v) => setState(() => _selectedCategory = v),
                       required: true,
+                      onReload: _loadData,
                     ),
                     const SizedBox(height: 18),
                     _field(controller: _typeCtrl, label: ref.t('add.typeOpt'), hint: ref.t('add.typeHint')),
@@ -365,6 +372,7 @@ class _AddPlantScreenState extends ConsumerState<AddPlantScreen> {
                         setState(() => _selectedGovernorate = v);
                         if (v != null) _loadDistricts(v);
                       },
+                      onReload: _loadData,
                     ),
                     if (_districts.isNotEmpty) ...[
                       const SizedBox(height: 16),
@@ -454,6 +462,7 @@ class _AddPlantScreenState extends ConsumerState<AddPlantScreen> {
     required List<_SheetOption<T>> items,
     required ValueChanged<T?> onChanged,
     bool required = false,
+    Future<void> Function()? onReload,
   }) {
     _SheetOption<T>? selectedOpt;
     for (final e in items) {
@@ -478,6 +487,16 @@ class _AddPlantScreenState extends ConsumerState<AddPlantScreen> {
                 borderRadius: BorderRadius.circular(kRadius),
                 onTap: () async {
                   _unfocus();
+                  // القائمة فارغة (فشل التحميل الأول): نعيد التحميل قبل الفتح
+                  if (items.isEmpty) {
+                    if (onReload != null) await onReload();
+                    if (!mounted) return;
+                    // نجح التحميل: القائمة تتحدث ويضغط المستخدم مجدداً؛ وإلا نبلّغه
+                    if (_categories.isEmpty || _governorates.isEmpty) {
+                      AppToast.error(context, ref.t('select.loadFailed'));
+                    }
+                    return;
+                  }
                   final picked = await showModalBottomSheet<T>(
                     context: context,
                     useRootNavigator: true,

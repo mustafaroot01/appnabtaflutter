@@ -1,3 +1,2 @@
-export 'map_screen_stub.dart'
-    if (dart.library.js_interop) 'map_screen_web.dart'
-    if (dart.library.io) 'map_screen_io.dart';
+// شاشة الخريطة — تصميم واحد لكل المنصات (أندرويد، آيفون، الويب).
+export 'map_screen_view.dart';

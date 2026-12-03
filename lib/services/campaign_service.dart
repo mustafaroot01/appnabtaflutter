@@ -1,6 +1,7 @@
 import '../config/api.dart';
 import '../models/campaign.dart';
 import 'app_cache.dart';
+import 'disk_cache.dart';
 
 class CampaignService {
   final _dio = createDio();
@@ -15,6 +16,7 @@ class CampaignService {
       final list = res.data['data'] as List;
       final campaigns = list.map((e) => Campaign.fromJson(e)).toList();
       AppCache.instance.activeCampaigns = campaigns;
+      DiskCache.saveCampaigns(list);
       return campaigns;
     } catch (_) {
       return AppCache.instance.activeCampaigns ?? [];

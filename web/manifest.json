@@ -3,9 +3,9 @@
     "short_name": "شجرة وأثر",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#F7F6F1",
-    "theme_color": "#0E7C5A",
-    "description": "منصّة جغرافية ذكية لتوثيق ومتابعة التشجير",
+    "background_color": "#0F3D22",
+    "theme_color": "#0F3D22",
+    "description": "ازرع شجرتك، وثّقها على الخريطة، وتابع سقيها، وشارك في حملات التشجير.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
@@ -31,5 +31,7 @@
             "type": "image/png",
             "purpose": "maskable"
         }
-    ]
+    ],
+    "lang": "ar",
+    "dir": "rtl"
 }

@@ -53,8 +53,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       backgroundColor: _bg,
       body: SafeArea(
         child: Center(
+          // على الآيباد: عرض وارتفاع محدودان حتى يتوسط المحتوى الشاشة بدل فراغ كبير
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
+            constraints: const BoxConstraints(maxWidth: 540, maxHeight: 920),
             child: Column(
               children: [
                 // الشريط العلوي

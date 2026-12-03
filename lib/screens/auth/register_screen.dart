@@ -12,6 +12,7 @@ import '../../utils/phone.dart';
 import '../../utils/image_picker_web.dart';
 import '../../widgets/auth_scaffold.dart';
 import '../../widgets/otp_field.dart';
+import '../../widgets/select_field.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   /// عند تمريره نفتح خطوة رمز التحقق مباشرة لهذا الرقم
@@ -60,7 +61,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
-  Future<void> _loadLookups() async {
+  Future<void> _loadLookups({bool retry = true}) async {
     try {
       final results = await Future.wait([
         _lookup.accountTypes(),
@@ -72,7 +73,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           _governorates = results[1];
         });
       }
-    } catch (_) {}
+    } catch (_) {
+      // فشل مؤقت في الشبكة: نعيد المحاولة مرة بعد ثانيتين بدل أن تبقى القوائم فارغة
+      if (retry && mounted) {
+        await Future.delayed(const Duration(seconds: 2));
+        if (mounted) await _loadLookups(retry: false);
+      }
+    }
   }
 
   Future<void> _loadDistricts(int govId) async {
@@ -347,57 +354,37 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           const SizedBox(height: 12),
 
-          DropdownButtonFormField<int>(
-            initialValue: _selectedAccountType,
-            isExpanded: true,
-            decoration: authInputDecoration(
-              context,
-              label: ref.t('auth.accountType'),
-              icon: Icons.badge_outlined,
-            ),
-            items: _accountTypes
-                .map((t) => DropdownMenuItem(
-                    value: t['id'] as int, child: Text(t['name'] ?? '')))
-                .toList(),
+          SelectField(
+            label: ref.t('auth.accountType'),
+            icon: Icons.badge_outlined,
+            items: _accountTypes,
+            value: _selectedAccountType,
+            onReload: _loadLookups,
             onChanged: (v) => setState(() => _selectedAccountType = v),
-            validator: (v) => v == null ? ref.t('common.required') : null,
           ),
           const SizedBox(height: 12),
 
-          DropdownButtonFormField<int>(
-            initialValue: _selectedGovernorate,
-            isExpanded: true,
-            decoration: authInputDecoration(
-              context,
-              label: ref.t('auth.governorate'),
-              icon: Icons.location_city_outlined,
-            ),
-            items: _governorates
-                .map((g) => DropdownMenuItem(
-                    value: g['id'] as int, child: Text(g['name'] ?? '')))
-                .toList(),
+          SelectField(
+            label: ref.t('auth.governorate'),
+            icon: Icons.location_city_outlined,
+            items: _governorates,
+            value: _selectedGovernorate,
+            onReload: _loadLookups,
             onChanged: (v) {
               setState(() => _selectedGovernorate = v);
-              if (v != null) _loadDistricts(v);
+              _loadDistricts(v);
             },
-            validator: (v) => v == null ? ref.t('common.required') : null,
           ),
           const SizedBox(height: 12),
 
-          DropdownButtonFormField<int>(
-            initialValue: _selectedDistrict,
-            isExpanded: true,
-            decoration: authInputDecoration(
-              context,
-              label: ref.t('auth.district'),
-              icon: Icons.location_on_outlined,
-            ),
-            items: _districts
-                .map((d) => DropdownMenuItem(
-                    value: d['id'] as int, child: Text(d['name'] ?? '')))
-                .toList(),
+          SelectField(
+            label: ref.t('auth.district'),
+            icon: Icons.location_on_outlined,
+            items: _districts,
+            value: _selectedDistrict,
+            disabledHint: _selectedGovernorate == null ? ref.t('select.govFirst') : null,
+            onReload: _selectedGovernorate == null ? null : () => _loadDistricts(_selectedGovernorate!),
             onChanged: (v) => setState(() => _selectedDistrict = v),
-            validator: (v) => v == null ? ref.t('common.required') : null,
           ),
           const SizedBox(height: 20),
 

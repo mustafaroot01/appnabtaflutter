@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../config/api.dart';
 import '../models/user.dart';
 import '../services/app_cache.dart';
 import '../services/auth_service.dart';
@@ -25,6 +26,8 @@ class AuthNotifier extends Notifier<AuthState> {
 
   @override
   AuthState build() {
+    accountBlockedSignal.addListener(_onAccountBlocked);
+    ref.onDispose(() => accountBlockedSignal.removeListener(_onAccountBlocked));
     _init();
     return AuthState();
   }
@@ -131,6 +134,13 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   void refresh() => _init();
+
+  /// حظر من الإدارة: التوكن حُذف مسبقاً — نمسح بيانات المستخدم ونخرجه.
+  void _onAccountBlocked() {
+    if (accountBlockedSignal.value == null || state.user == null) return;
+    AppCache.instance.clearUserSpecific();
+    state = AuthState();
+  }
 }
 
 final authProvider = NotifierProvider<AuthNotifier, AuthState>(AuthNotifier.new);

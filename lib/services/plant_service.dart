@@ -4,6 +4,7 @@ import '../config/api.dart';
 import '../models/plant.dart';
 import '../utils/image_compress.dart';
 import 'app_cache.dart';
+import 'disk_cache.dart';
 
 class PlantService {
   final Dio _dio = createDio();
@@ -24,6 +25,7 @@ class PlantService {
     final plants = list.map((j) => Plant.fromJson(j)).toList();
     if (page == 1) {
       AppCache.instance.setMyPlants(plants);
+      DiskCache.saveMyPlants(list);
     }
     return plants;
   }

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../models/campaign.dart';
 import '../models/hero_entry.dart';
 import '../models/plant.dart';
+import 'disk_cache.dart';
 
 /// مخزن مؤقت تفاعلي بالذاكرة (SWR Cache) لمنع إعادة التحميل عند التنقّل
 /// وتحديث الشاشات لحظياً (Real-time) عند الإضافة أو الحذف أو الإبلاغ.
@@ -104,12 +105,21 @@ class AppCache extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// بعد حظر مستخدم: إخفاء نباتاته من الخريطة وإزالته من الأبطال فوراً.
+  void hideOwner(int citizenId) {
+    defaultMapPlants = defaultMapPlants?.where((p) => p['owner_id'] != citizenId).toList();
+    heroes = heroes?.where((h) => h.id != citizenId).toList();
+    notifyListeners();
+  }
+
   /// مسح بيانات المستخدم الخاصة عند تسجيل الخروج.
   void clearUserSpecific() {
     myPlants = null;
     // حالة "منضم" خاصة بالمستخدم — نعيد جلب الحملات بعد الخروج.
     activeCampaigns = null;
     allCampaigns = null;
+    myStanding = null;
+    DiskCache.clearUserSpecific();
     notifyListeners();
   }
 }

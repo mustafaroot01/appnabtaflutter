@@ -6,13 +6,17 @@ import 'config/theme.dart';
 import 'providers/theme_provider.dart';
 import 'providers/locale_provider.dart';
 import 'l10n/ku_material_fallback.dart';
+import 'widgets/account_blocked_listener.dart';
 import 'widgets/update_gate.dart';
+import 'services/disk_cache.dart';
 
 final ThemeData _lightTheme = appTheme();
 final ThemeData _darkTheme = appDarkTheme();
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // آخر بيانات محفوظة على الجهاز — تظهر الرئيسية فوراً ثم تتحدث من الخادم
+  await DiskCache.load();
   runApp(const ProviderScope(child: NabtahApp()));
 }
 
@@ -45,7 +49,9 @@ class NabtahApp extends ConsumerWidget {
       builder: (context, child) {
         return Directionality(
           textDirection: lang.direction,
-          child: UpdateGate(child: child!),
+          child: UpdateGate(
+            child: AccountBlockedListener(router: router, child: child!),
+          ),
         );
       },
     );
