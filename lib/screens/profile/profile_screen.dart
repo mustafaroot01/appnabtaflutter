@@ -228,8 +228,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         final msg = await _accountService.requestDeletion(
                           password: passCtrl.text, reason: reasonCtrl.text.trim());
                         if (ctx.mounted) Navigator.pop(ctx);
+                        // بعد إرسال طلب الحذف تنتهي الجلسة ويُسجَّل الخروج
+                        await ref.read(authProvider.notifier).logout();
                         if (mounted) {
                           AppToast.success(context, msg);
+                          context.go('/');
                         }
                       } on DioException catch (e) {
                         final m = (e.response?.data is Map) ? e.response?.data['message']?.toString() : null;

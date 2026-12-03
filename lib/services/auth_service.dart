@@ -142,6 +142,8 @@ class AuthService {
   Future<void> logout() async {
     try {
       await _dio.post('/citizen/auth/logout');
+    } catch (_) {
+      // التوكن ممكن يكون انحذف من السيرفر (حظر/طلب حذف) — نكمل تسجيل الخروج محلياً
     } finally {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_tokenKey);
